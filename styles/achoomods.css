@@ -1,0 +1,4 @@
+/* Name takes two of the four header columns so Credits and Luck fit on row one. */
+.mosh .headernamegrid {
+  grid-column: 1 / -3;
+}

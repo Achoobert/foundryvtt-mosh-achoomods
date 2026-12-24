@@ -1,0 +1,8 @@
+{
+  "ACHOO": {
+    "Luck": "Luck",
+    "LuckCheck": "Luck Check",
+    "WrongSystem": "MoSh Achoo Mods needs the MoSh (Mothership) system. It does nothing in this world.",
+    "LuckMigrated": "MoSh Achoo Mods: added Luck to {count} character(s)."
+  }
+}

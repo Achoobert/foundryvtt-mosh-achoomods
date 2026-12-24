@@ -1,0 +1,17 @@
+{
+  "id": "mosh-achoomods",
+  "title": "MoSh Achoo Mods",
+  "description": "Small house-rule add-ons for the MoSh (Mothership) system. Adds a Luck stat to the character sheet that you can edit and roll against.",
+  "version": "0.1.0",
+  "compatibility": {
+    "minimum": 13,
+    "verified": "14"
+  },
+  "authors": [{ "name": "achoobert" }],
+  "relationships": {
+    "systems": [{ "id": "mosh", "type": "system", "compatibility": {} }]
+  },
+  "esmodules": ["scripts/module.js"],
+  "styles": ["styles/achoomods.css"],
+  "languages": [{ "lang": "en", "name": "English", "path": "lang/en.json" }]
+}

@@ -1,0 +1,15 @@
+{
+  "name": "foundryvtt-mosh-achoomods",
+  "version": "0.1.0",
+  "private": true,
+  "description": "House-rule add-ons for the MoSh Foundry VTT system.",
+  "type": "module",
+  "scripts": {
+    "dev:sync": "node scripts/dev-sync.mjs",
+    "format": "oxfmt",
+    "format:check": "oxfmt --check"
+  },
+  "devDependencies": {
+    "oxfmt": "^0.74.0"
+  }
+}

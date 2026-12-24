@@ -1,0 +1,4 @@
+/node_modules
+/packs/
+.DS_Store
+/fvtt.config.js
