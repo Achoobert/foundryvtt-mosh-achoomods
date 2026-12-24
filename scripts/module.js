@@ -7,6 +7,8 @@ const MODULE_ID = "mosh-achoomods";
 const SYSTEM_ID = "mosh";
 /** Bump when the migration changes, so worlds run it again. */
 const SETUP_VERSION = 1;
+const LUCK_IMG_SYSTEM = "systems/mosh/images/icons/ui/attributes/luck.png";
+const LUCK_IMG = `modules/${MODULE_ID}/styles/shamrock.svg`;
 
 function defaultLuck() {
   return {
@@ -127,6 +129,8 @@ function registerQuenchTests(quench) {
           await actor.rollCheck("1d100", "low", "luck", "Quench", 0, null);
           assert.isAbove(game.messages.size, before, "a chat message was made");
           const message = game.messages.contents.at(-1);
+          assert.include(message.content, LUCK_IMG, "chat card uses the shamrock icon");
+          assert.notInclude(message.content, LUCK_IMG_SYSTEM, "no broken luck.png link");
           await message.delete();
         });
       });
@@ -149,6 +153,13 @@ Hooks.on("preCreateActor", (actor, data) => {
   if (game.system.id !== SYSTEM_ID || actor.type !== "character") return;
   if (foundry.utils.getProperty(data, "system.stats.luck")) return;
   actor.updateSource({ "system.stats.luck": defaultLuck() });
+});
+
+/** The system builds the stat icon path from the stat key, and it has no luck.png. */
+Hooks.on("preCreateChatMessage", (message, data) => {
+  const content = data.content ?? message.content;
+  if (!content?.includes(LUCK_IMG_SYSTEM)) return;
+  message.updateSource({ content: content.replaceAll(LUCK_IMG_SYSTEM, LUCK_IMG) });
 });
 
 Hooks.on("renderMothershipActorSheet", injectLuckField);
