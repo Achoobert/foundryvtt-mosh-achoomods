@@ -1,0 +1,96 @@
+name: Build Latest Release
+
+on:
+  push:
+    branches:
+      - main
+concurrency:
+  group: release-latest
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Verify Manifest URLs Point At This Repo
+        run: |
+          expected="https://github.com/${{ github.repository }}/releases/latest/download"
+          for field in manifest download; do
+            url=$(jq -r ".$field" module.json)
+            case "$url" in
+              "$expected"/*) ;;
+              *) echo "module.json .$field is '$url', expected '$expected/...'"; exit 1 ;;
+            esac
+          done
+
+      # The previously published "latest" artifact is the only source for the
+      # patch number: it is incremented by one. Everything else in the
+      # packaged manifest comes from the repo module.json.
+      - name: Compute Next Version
+        id: bump_version
+        run: |
+          repo_version=$(jq -r '.version' module.json)
+          IFS='.' read -r repo_major repo_minor _ <<< "$repo_version"
+
+          released_version=$(curl -fsSL \
+            "https://github.com/${{ github.repository }}/releases/latest/download/module.json" \
+            | jq -r '.version // empty' || true)
+
+          if [ -n "$released_version" ]; then
+            IFS='.' read -r old_major old_minor old_patch <<< "$released_version"
+          fi
+
+          if [ "${old_major:-}" = "$repo_major" ] && [ "${old_minor:-}" = "$repo_minor" ]; then
+            next="${repo_major}.${repo_minor}.$((10#${old_patch:-0} + 1))"
+          else
+            next="${repo_major}.${repo_minor}.0"
+          fi
+
+          echo "Released version: ${released_version:-none}; repo: ${repo_version}; next: ${next}"
+          echo "released=${released_version}" >> "$GITHUB_OUTPUT"
+          echo "next=${next}" >> "$GITHUB_OUTPUT"
+
+      # Stamp version and the versioned download URL onto the working-tree
+      - name: Update module.json and Create Module Archive
+        run: |
+          version="${{ steps.bump_version.outputs.next }}"
+          repo="https://github.com/${{ github.repository }}"
+
+          jq --arg version "$version" \
+             --arg manifest "$repo/releases/latest/download/module.json" \
+             --arg download "$repo/releases/download/$version/module.zip" \
+             '.version = $version | .manifest = $manifest | .download = $download' \
+             module.json > module.json.tmp
+          mv module.json.tmp module.json
+
+          # Ship only runtime files. scripts/dev-sync.mjs and scripts/lib/
+          # are local dev tooling and stay out of the zip.
+          zip                                    \
+            --recurse-paths                      \
+            ./module.zip                         \
+            module.json                          \
+            README.md                            \
+            scripts/module.js                    \
+            styles/                              \
+            lang/
+
+          unzip -p ./module.zip module.json | jq -e --arg version "$version" \
+            '.version == $version'
+
+      - name: Create Release
+        uses: ncipollo/release-action@v1
+        with:
+          allowUpdates: true
+          makeLatest: true
+          commit: ${{ github.sha }}
+          name: ${{ steps.bump_version.outputs.next }}
+          tag: ${{ steps.bump_version.outputs.next }}
+          body: "Automated build from ${{ github.repository }}@${{ github.sha }}."
+          token: ${{ secrets.GITHUB_TOKEN }}
+          artifacts: "./module.json, ./module.zip"

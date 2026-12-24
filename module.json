@@ -8,6 +8,9 @@
     "verified": "14"
   },
   "authors": [{ "name": "achoobert" }],
+  "url": "https://github.com/Achoobert/foundryvtt-mosh-achoomods",
+  "manifest": "https://github.com/Achoobert/foundryvtt-mosh-achoomods/releases/latest/download/module.json",
+  "download": "https://github.com/Achoobert/foundryvtt-mosh-achoomods/releases/latest/download/module.zip",
   "relationships": {
     "systems": [{ "id": "mosh", "type": "system", "compatibility": {} }]
   },
