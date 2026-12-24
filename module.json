@@ -1,7 +1,7 @@
 {
   "id": "mosh-achoomods",
   "title": "MoSh Achoo Mods",
-  "description": "Small house-rule add-ons for the MoSh (Mothership) system. Adds a Luck stat to the character sheet that you can edit and roll against.",
+  "description": "Small house-rule add-ons for the MoSh (Mothership) system. Adds a Luck stat to the character sheet, and a faction Reputation tab with a roll macro on crew items.",
   "version": "0.1.0",
   "compatibility": {
     "minimum": 13,

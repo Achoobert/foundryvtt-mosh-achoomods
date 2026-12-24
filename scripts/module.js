@@ -3,7 +3,20 @@
  * so MothershipActor.rollCheck can roll d100 under it with no system changes.
  */
 
-const MODULE_ID = "mosh-achoomods";
+import {
+  MODULE_ID,
+  addFaction,
+  clampReputationUpdate,
+  createReputationMacro,
+  getReputation,
+  injectReputationTab,
+  levelKey,
+  removeFaction,
+  reputationDialog,
+  rollReputation,
+  setReputation,
+} from "./reputation.js";
+
 const SYSTEM_ID = "mosh";
 /** Bump when the migration changes, so worlds run it again. */
 const SETUP_VERSION = 1;
@@ -137,6 +150,135 @@ function registerQuenchTests(quench) {
     },
     { displayName: "MoSh Achoo Mods: Luck" },
   );
+
+  quench.registerBatch(
+    `${MODULE_ID}.reputation`,
+    (context) => {
+      const { describe, it, assert, after } = context;
+      describe("Crew reputation", function () {
+        const created = [];
+        after(async () => {
+          for (const doc of created) {
+            await doc.sheet?.close();
+            await doc.delete();
+          }
+        });
+
+        async function makeCrew(name = "Achoo Rep Test") {
+          const item = await Item.create({ name, type: "crew" });
+          created.push(item);
+          return item;
+        }
+
+        const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+        const rootOf = (app) => app.element?.[0] ?? app.element;
+
+        it("starts with no factions", async function () {
+          const crew = await makeCrew();
+          assert.deepEqual(getReputation(crew).factions, {});
+        });
+
+        it("adds, clamps and removes factions", async function () {
+          const crew = await makeCrew();
+          const id = await addFaction(crew, { name: "Red Hand" });
+          assert.equal(getReputation(crew).factions[id].value, 0);
+          await setReputation(crew, id, 15);
+          assert.equal(getReputation(crew).factions[id].value, 9);
+          await crew.update({ [`flags.${MODULE_ID}.reputation.factions.${id}.value`]: -20 });
+          assert.equal(getReputation(crew).factions[id].value, -9);
+          await removeFaction(crew, id);
+          assert.notProperty(getReputation(crew).factions, id);
+        });
+
+        it("refuses the same linked faction twice", async function () {
+          const crew = await makeCrew();
+          const other = await makeCrew("Achoo Rep Other");
+          assert.ok(await addFaction(crew, { name: other.name, uuid: other.uuid }));
+          assert.isNull(await addFaction(crew, { name: other.name, uuid: other.uuid }));
+          assert.lengthOf(Object.keys(getReputation(crew).factions), 1);
+        });
+
+        it("maps values to the effects table", function () {
+          assert.equal(levelKey(-9), "ACHOO.Rep.LevelM9");
+          assert.equal(levelKey(-7), "ACHOO.Rep.LevelM7");
+          assert.equal(levelKey(-4), "ACHOO.Rep.LevelM4");
+          assert.equal(levelKey(-1), "ACHOO.Rep.LevelM1");
+          assert.equal(levelKey(0), "ACHOO.Rep.Level0");
+          assert.equal(levelKey(3), "ACHOO.Rep.LevelP1");
+          assert.equal(levelKey(6), "ACHOO.Rep.LevelP4");
+          assert.equal(levelKey(8), "ACHOO.Rep.LevelP7");
+          assert.equal(levelKey(9), "ACHOO.Rep.LevelP9");
+        });
+
+        it("always moves off 0 on a roll", async function () {
+          const crew = await makeCrew();
+          const id = await addFaction(crew, { name: "Snakes" });
+          const before = game.messages.size;
+          const result = await rollReputation(crew, id, -1);
+          assert.isTrue(result.moved);
+          assert.equal(getReputation(crew).factions[id].value, -1);
+          assert.isAbove(game.messages.size, before, "a chat message was made");
+          await game.messages.contents.at(-1).delete();
+        });
+
+        it("moves only when the d10 beats the current value", async function () {
+          const crew = await makeCrew();
+          const id = await addFaction(crew, { name: "Guards" });
+          await setReputation(crew, id, 4);
+          const result = await rollReputation(crew, id, 1);
+          assert.equal(result.moved, result.roll > 4);
+          assert.equal(getReputation(crew).factions[id].value, result.moved ? 5 : 4);
+          await game.messages.contents.at(-1).delete();
+        });
+
+        it("shifts without a roll and stops at the ends", async function () {
+          const crew = await makeCrew();
+          const id = await addFaction(crew, { name: "Wardens" });
+          await setReputation(crew, id, 9);
+          const result = await rollReputation(crew, id, 1, { noRoll: true });
+          assert.isNull(result.roll);
+          assert.equal(getReputation(crew).factions[id].value, 9);
+          await rollReputation(crew, id, -1, { noRoll: true });
+          assert.equal(getReputation(crew).factions[id].value, 8);
+          await game.messages.contents.at(-1).delete();
+          await game.messages.contents.at(-1).delete();
+        });
+
+        it("shows a Reputation tab that survives a re-render", async function () {
+          const crew = await makeCrew();
+          const id = await addFaction(crew, { name: "Snakes" });
+          await crew.sheet.render(true);
+          await sleep(500);
+          let root = rootOf(crew.sheet);
+          const link = root.querySelector('.sheet-tabs [data-tab="reputation"]');
+          assert.ok(link, "tab link exists");
+          link.click();
+          const rows = root.querySelectorAll(".achoo-rep-row");
+          assert.lengthOf(rows, 1, "one row per faction, no default rows");
+          assert.isTrue(root.querySelector(".achoo-rep-tab").classList.contains("active"));
+          const order = [...rows[0].querySelectorAll(".achoo-rep-controls > *")].map((n) =>
+            n.dataset.action === "roll" ? `roll${n.dataset.dir}` : (n.dataset.action ?? "value"),
+          );
+          assert.deepEqual(order, ["roll-1", "step", "value", "step", "roll1", "remove"]);
+          await setReputation(crew, id, 2);
+          await sleep(500);
+          root = rootOf(crew.sheet);
+          assert.isTrue(root.querySelector(".achoo-rep-tab").classList.contains("active"));
+          assert.equal(root.querySelector(".achoo-rep-value").value, "2");
+          await crew.sheet.close();
+        });
+
+        it("makes one Reputation Roll macro", async function () {
+          const a = await createReputationMacro();
+          const b = await createReputationMacro();
+          assert.ok(a);
+          assert.equal(a.id, b.id);
+          assert.include(a.command, "reputationDialog");
+        });
+      });
+    },
+    { displayName: "MoSh Achoo Mods: Reputation" },
+  );
 }
 
 Hooks.once("init", () => {
@@ -146,7 +288,22 @@ Hooks.once("init", () => {
     type: Number,
     default: 0,
   });
-  game.modules.get(MODULE_ID).api = { migrateLuck };
+  game.settings.register(MODULE_ID, "reputationMacroMade", {
+    scope: "world",
+    config: false,
+    type: Boolean,
+    default: false,
+  });
+  game.modules.get(MODULE_ID).api = {
+    migrateLuck,
+    reputationDialog,
+    rollReputation,
+    addFaction,
+    removeFaction,
+    setReputation,
+    getReputation,
+    createReputationMacro,
+  };
 });
 
 Hooks.on("preCreateActor", (actor, data) => {
@@ -163,6 +320,8 @@ Hooks.on("preCreateChatMessage", (message, data) => {
 });
 
 Hooks.on("renderMothershipActorSheet", injectLuckField);
+Hooks.on("renderMothershipItemSheet", injectReputationTab);
+Hooks.on("preUpdateItem", clampReputationUpdate);
 
 Hooks.on("quenchReady", registerQuenchTests);
 
@@ -172,6 +331,10 @@ Hooks.once("ready", async () => {
     return;
   }
   if (!game.user.isGM) return;
+  if (!game.settings.get(MODULE_ID, "reputationMacroMade")) {
+    await createReputationMacro();
+    await game.settings.set(MODULE_ID, "reputationMacroMade", true);
+  }
   if (game.settings.get(MODULE_ID, "setupVersion") >= SETUP_VERSION) return;
   await migrateLuck();
 });

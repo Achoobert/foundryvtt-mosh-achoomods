@@ -14,7 +14,13 @@ const MANIFEST = JSON.parse(readFileSync(path.join(ROOT, "module.json"), "utf8")
 const TARGET = path.join(DATA_DIR, "modules", MANIFEST.id);
 
 // Only what Foundry needs. Dev tooling in scripts/ stays out.
-const ENTRIES_TO_SYNC = ["module.json", "scripts/module.js", "styles", "lang"];
+const ENTRIES_TO_SYNC = [
+  "module.json",
+  "scripts/module.js",
+  "scripts/reputation.js",
+  "styles",
+  "lang",
+];
 
 await mkdir(TARGET, { recursive: true });
 for (const entry of ENTRIES_TO_SYNC) {

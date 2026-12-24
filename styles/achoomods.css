@@ -2,3 +2,71 @@
 .mosh .headernamegrid {
   grid-column: 1 / -3;
 }
+
+/* Reputation tab on crew items. */
+.mosh .achoo-rep-tab {
+  overflow-y: auto;
+  padding: 4px 8px;
+}
+.mosh .achoo-rep-help {
+  font-size: 0.85em;
+  opacity: 0.8;
+}
+.mosh .achoo-rep-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.mosh .achoo-rep-row {
+  border-bottom: 1px solid #0003;
+  padding: 6px 0;
+}
+.mosh .achoo-rep-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.mosh .achoo-rep-head {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+  font-weight: bold;
+}
+.mosh .achoo-rep-head input.achoo-rep-name {
+  flex: 1;
+  font-weight: bold;
+}
+.mosh .achoo-rep-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.mosh .achoo-rep-value {
+  width: 3.2em;
+  text-align: center;
+}
+.mosh .achoo-rep-btn {
+  cursor: pointer;
+}
+.mosh .achoo-rep-up {
+  color: #2a7a2a;
+}
+.mosh .achoo-rep-down {
+  color: #a02a2a;
+}
+.mosh .achoo-rep-desc {
+  font-size: 0.85em;
+  font-style: italic;
+  margin-top: 2px;
+}
+.mosh .achoo-rep-add {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+}
+.mosh .achoo-rep-drophint {
+  font-size: 0.85em;
+  opacity: 0.7;
+}
