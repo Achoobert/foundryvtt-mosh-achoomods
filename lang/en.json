@@ -42,6 +42,15 @@
       "LevelP4": "Considered an ally or honorary member.",
       "LevelP7": "A trusted member of the faction's inner circle.",
       "LevelP9": "A leader or most trusted comrade amongst the faction's top leadership."
+    },
+    "SpendLuck": {
+      "Button": "Spend {cost} Luck",
+      "NotEnough": "Needs {cost} Luck, you have {luck}.",
+      "Saved": "Saved by Luck: spent {cost}. Now a success.",
+      "StressUndone": "Stress change undone.",
+      "AlreadySpent": "Luck was already spent on this roll.",
+      "CritFail": "A critical failure cannot be saved with Luck.",
+      "NoPermission": "You can't spend Luck on this roll."
     }
   }
 }

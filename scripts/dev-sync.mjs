@@ -18,6 +18,7 @@ const ENTRIES_TO_SYNC = [
   "module.json",
   "scripts/module.js",
   "scripts/reputation.js",
+  "scripts/spend-luck.js",
   "styles",
   "lang",
 ];

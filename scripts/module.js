@@ -16,6 +16,14 @@ import {
   rollReputation,
   setReputation,
 } from "./reputation.js";
+import {
+  flagRollMessage,
+  luckCost,
+  renderSpendLuck,
+  spendLuck,
+  trackStress,
+  wrapRollCheck,
+} from "./spend-luck.js";
 
 const SYSTEM_ID = "mosh";
 /** Bump when the migration changes, so worlds run it again. */
@@ -279,6 +287,115 @@ function registerQuenchTests(quench) {
     },
     { displayName: "MoSh Achoo Mods: Reputation" },
   );
+
+  quench.registerBatch(
+    `${MODULE_ID}.spendLuck`,
+    (context) => {
+      const { describe, it, assert, after } = context;
+      describe("Spend Luck", function () {
+        const created = [];
+        after(async () => {
+          for (const doc of created) await doc.delete();
+        });
+
+        const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+        async function makeCharacter({ luck = 20, stress = 5 } = {}) {
+          const actor = await Actor.create({ name: "Achoo Spend Luck Test", type: "character" });
+          created.push(actor);
+          await actor.update({
+            "system.stats.luck.value": luck,
+            "system.other.stress.value": stress,
+          });
+          return actor;
+        }
+
+        async function makeCard(actor, luck = {}) {
+          const message = await ChatMessage.create({
+            content: '<div class="mosh"><div class="rollcontainer">Quench card</div></div>',
+            speaker: { actor: actor.id, alias: actor.name },
+            flags: {
+              [MODULE_ID]: {
+                luck: {
+                  actorUuid: actor.uuid,
+                  total: 55,
+                  target: 40,
+                  comparison: "<",
+                  success: false,
+                  critical: false,
+                  stressDelta: 1,
+                  ...luck,
+                },
+              },
+            },
+          });
+          created.push(message);
+          return message;
+        }
+
+        const cardRoot = (message) =>
+          document.querySelector(`#chat-log [data-message-id="${message.id}"]`);
+
+        it("prices a save at the amount missed by", function () {
+          assert.equal(luckCost({ total: 55, target: 40, comparison: "<" }), 16);
+          assert.equal(luckCost({ total: 55, target: 40, comparison: "<=" }), 15);
+          assert.equal(luckCost({ total: 95, target: 99, comparison: "<" }), 6);
+          assert.isNull(luckCost({ total: 5, target: 40, comparison: ">" }));
+        });
+
+        it("flags a failed roll card with the result and stress change", async function () {
+          const actor = await makeCharacter({ luck: 0, stress: 5 });
+          await actor.update({ "system.stats.sanity.value": 0, "system.stats.sanity.mod": 0 });
+          const before = game.messages.size;
+          await actor.rollCheck("1d100", "low", "sanity", "Quench", 0, null);
+          assert.isAbove(game.messages.size, before, "a chat message was made");
+          await sleep(300); // the system does not await its stress update
+          const message = game.messages.contents.at(-1);
+          created.push(message);
+          const data = message.getFlag(MODULE_ID, "luck");
+          assert.ok(data, "card has the luck flag");
+          assert.isFalse(data.success);
+          assert.equal(data.target, 0);
+          assert.equal(data.actorUuid, actor.uuid);
+          const expected = game.settings.get("mosh", "autoStress")
+            ? actor.system.other.stress.value - 5
+            : 0;
+          assert.equal(data.stressDelta, expected);
+        });
+
+        it("spends Luck, undoes stress and marks the card saved", async function () {
+          const actor = await makeCharacter({ luck: 20, stress: 5 });
+          const message = await makeCard(actor);
+          await sleep(300);
+          assert.ok(cardRoot(message)?.querySelector(".achoo-spend-luck-btn"), "button shows");
+          assert.isTrue(await spendLuck(message));
+          assert.equal(actor.system.stats.luck.value, 4);
+          assert.equal(actor.system.other.stress.value, 4);
+          assert.equal(message.getFlag(MODULE_ID, "luck").spent, 16);
+          await sleep(300);
+          const root = cardRoot(message);
+          assert.notOk(root?.querySelector(".achoo-spend-luck-btn"), "button gone");
+          assert.ok(root?.querySelector(".achoo-luck-saved"), "saved note shows");
+          assert.isFalse(await spendLuck(message), "cannot spend twice");
+          assert.equal(actor.system.stats.luck.value, 4);
+        });
+
+        it("refuses crit fails and short Luck", async function () {
+          const actor = await makeCharacter({ luck: 10, stress: 5 });
+          const crit = await makeCard(actor, { total: 55, critical: true });
+          assert.isFalse(await spendLuck(crit));
+          const short = await makeCard(actor);
+          assert.isFalse(await spendLuck(short));
+          assert.equal(actor.system.stats.luck.value, 10);
+          assert.equal(actor.system.other.stress.value, 5);
+          await sleep(300);
+          assert.notOk(cardRoot(crit)?.querySelector(".achoo-spend-luck"), "no button on crit");
+          assert.isTrue(cardRoot(short)?.querySelector(".achoo-spend-luck-btn")?.disabled);
+        });
+      });
+    },
+    { displayName: "MoSh Achoo Mods: Spend Luck" },
+  );
 }
 
 Hooks.once("init", () => {
@@ -303,7 +420,12 @@ Hooks.once("init", () => {
     setReputation,
     getReputation,
     createReputationMacro,
+    spendLuck,
   };
+});
+
+Hooks.once("setup", () => {
+  if (game.system.id === SYSTEM_ID) wrapRollCheck();
 });
 
 Hooks.on("preCreateActor", (actor, data) => {
@@ -318,6 +440,10 @@ Hooks.on("preCreateChatMessage", (message, data) => {
   if (!content?.includes(LUCK_IMG_SYSTEM)) return;
   message.updateSource({ content: content.replaceAll(LUCK_IMG_SYSTEM, LUCK_IMG) });
 });
+
+Hooks.on("preCreateChatMessage", flagRollMessage);
+Hooks.on("preUpdateActor", trackStress);
+Hooks.on("renderChatMessageHTML", renderSpendLuck);
 
 Hooks.on("renderMothershipActorSheet", injectLuckField);
 Hooks.on("renderMothershipItemSheet", injectReputationTab);

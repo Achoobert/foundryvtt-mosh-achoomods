@@ -78,6 +78,7 @@ jobs:
             README.md                            \
             scripts/module.js                    \
             scripts/reputation.js                \
+            scripts/spend-luck.js                \
             styles/                              \
             lang/
 

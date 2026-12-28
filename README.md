@@ -13,6 +13,11 @@ https://github.com/achoobert/foundryvtt-mosh-achoomods/releases/latest/download/
 - **Luck.** Characters get a Luck stat, shown after Credits in the sheet
   header. Edit the number by hand when you spend or gain Luck. Click the LUCK
   label to roll d100 under it, like any other stat check.
+- **Spend Luck.** A failed check on a character's roll card gets a
+  **Spend N Luck** button, where N is how much the roll missed by. Click it to
+  pay that much Luck: the roll counts as a success and any stress gained (or
+  Calm lost) from the fail is undone. Crit fails can't be saved. The button is
+  greyed out when the character doesn't have enough Luck.
 - New characters start with Luck 0. When the GM first loads a world with the
   module on, every existing character without Luck gets Luck 0.
 - The Name field in the sheet header now takes two columns instead of three,
@@ -47,6 +52,7 @@ const api = game.modules.get("mosh-achoomods").api;
 api.reputationDialog(); // the Reputation Roll dialog
 api.rollReputation(crewItem, factionId, +1); // { noRoll: true } to skip the d10
 api.createReputationMacro(); // remake the macro if you deleted it
+api.spendLuck(chatMessage); // spend Luck on a failed roll card
 ```
 
 ## Re-running the migration
@@ -59,7 +65,7 @@ game.modules.get("mosh-achoomods").api.migrateLuck();
 
 ## Tests
 
-Quench batches (`mosh-achoomods.luck`, `mosh-achoomods.reputation`) register when Quench is active. Run it
+Quench batches (`mosh-achoomods.luck`, `mosh-achoomods.reputation`, `mosh-achoomods.spendLuck`) register when Quench is active. Run it
 from the Quench panel, or headless with the Cypress harness in
 `../mosh-system-tests` (it runs every batch).
 

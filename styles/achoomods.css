@@ -70,3 +70,15 @@
   font-size: 0.85em;
   opacity: 0.7;
 }
+
+/* Spend Luck on failed roll cards. */
+.mosh .achoo-spend-luck {
+  margin-top: 6px;
+}
+.mosh .achoo-spend-luck-btn {
+  width: 100%;
+}
+.mosh .achoo-luck-saved {
+  font-weight: bold;
+  color: #2a7a2a;
+}
